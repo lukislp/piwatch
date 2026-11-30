@@ -1,0 +1,11 @@
+{
+  "json_format_version": [1, 0],
+  "smartctl": {
+    "version": [7, 4],
+    "argv": ["smartctl", "--json", "-d", "sntasmedia", "-i", "-A", "/dev/sda"],
+    "messages": [
+      {"string": "/dev/sda: Unsupported USB bridge [0x1234:0x5678 (0x001)]", "severity": "error"}
+    ],
+    "exit_status": 2
+  }
+}

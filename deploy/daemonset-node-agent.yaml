@@ -9,10 +9,12 @@ metadata:
     # privileged-container finding with its reason instead of leaving it
     # open. The securityContext comments below hold the full story.
     autodoc.homelab/accept-privileged-container: >-
-      Only the nvme-smart sidecar is privileged: the NVMe admin ioctl is gated by the device
-      cgroup, which no capability unlocks (verified live: CAP_SYS_ADMIN + /dev/nvme0 alone
-      still EPERM). The sidecar is a shell loop with no listening port, no service account and
-      a read-only /dev; the agent container that serves /metrics runs unprivileged as uid 10001.
+      Only the nvme-smart and usb-nvme-smart sidecars are privileged: the NVMe admin ioctl
+      (and SG_IO on a USB-bridged SSD, which needs CAP_SYS_RAWIO plus the device node) is gated
+      by the device cgroup, which no capability unlocks (verified live: CAP_SYS_ADMIN +
+      /dev/nvme0 alone still EPERM). The sidecars are loops with no listening port, no service
+      account and a read-only /dev; the agent container that serves /metrics runs unprivileged
+      as uid 10001.
 spec:
   selector:
     matchLabels: {app: piwatch-node-agent}
@@ -60,6 +62,9 @@ spec:
             - {name: PIWATCH_DISK_PATH, value: /host/root}
             - {name: PIWATCH_NVME_SMART_FILE, value: /shared/nvme-smart-log.json}
             - {name: PIWATCH_NVME_IDCTRL_FILE, value: /shared/nvme-id-ctrl.json}
+            # NVMe SSD in a USB enclosure: dump of the usb-nvme-smart sidecar below. Only used
+            # when the node has no native /dev/nvme0.
+            - {name: PIWATCH_SMARTCTL_NVME_FILE, value: /shared/smartctl-nvme.json}
           volumeMounts:
             - {name: sys, mountPath: /host/sys, readOnly: true}
             - {name: proc, mountPath: /host/proc, readOnly: true}
@@ -93,7 +98,7 @@ spec:
         # What this container does NOT have: a listening port, a service account token, a
         # Python interpreter in its process, or a writable /dev (nvme-cli opens the device
         # read-only). Writes are tmp+mv so the agent never reads a torn file; on a node without
-        # an NVMe drive (pinode03 boots from SD) the dumps are removed, so stale data cannot
+        # an NVMe drive the dumps are removed, so stale data cannot
         # outlive a pulled drive either, and the agent simply reports no SMART fields.
         - name: nvme-smart
           image: ghcr.io/lukislp/piwatch:1.41.29 # set by the deploy-bump job (CI) on every release
@@ -125,6 +130,40 @@ spec:
           resources:
             requests: {cpu: 5m, memory: 8Mi}
             limits: {cpu: 50m, memory: 32Mi}
+        # Same idea for an NVMe SSD in a USB enclosure (pinode03: Ugreen, ASMedia 174c:2463).
+        # Behind the bridge the kernel shows a SCSI disk (/dev/sda), not /dev/nvme0, so the
+        # container above finds nothing. This one runs `python -m app.smartctl_nvme` (stdlib
+        # only, no FastAPI) once a minute: it looks for a USB disk behind a known NVMe bridge
+        # in /host/sys (ASMedia, JMicron, Realtek), runs `smartctl --json -d <type> -i -A`
+        # on it and leaves the JSON in the shared emptyDir; the agent maps it onto the same
+        # nvme_* fields as the native path. On nodes without such a disk it writes nothing
+        # (silently) and stays idle. Override for unknown bridges: PIWATCH_SMARTCTL_DEVICE_TYPE
+        # (e.g. sntasmedia) and optionally PIWATCH_SMARTCTL_DEVICE (device node).
+        # privileged is required for the same reason as above: the smartctl bridge commands go
+        # through SG_IO, which needs CAP_SYS_RAWIO plus access to the device node, and the
+        # device cgroup only lets a privileged container open a hostPath /dev/sdX. It has no
+        # listening port, no service account token, a read-only /dev and /sys and a read-only
+        # root filesystem; smartctl only reads (identify + SMART log).
+        - name: usb-nvme-smart
+          image: ghcr.io/lukislp/piwatch:1.41.29 # set by the deploy-bump job (CI) on every release
+          command: ["python", "-m", "app.smartctl_nvme", "--out", "/shared/smartctl-nvme.json", "--interval", "60"]
+          env:
+            - {name: PIWATCH_SYS, value: /host/sys}
+            - {name: PIWATCH_DEV, value: /host/dev}
+            # Uncomment only for a USB-NVMe bridge that is not detected (see the container log):
+            # - {name: PIWATCH_SMARTCTL_DEVICE_TYPE, value: sntasmedia}
+          securityContext:
+            privileged: true
+            runAsUser: 0
+            allowPrivilegeEscalation: true
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: dev, mountPath: /host/dev, readOnly: true}
+            - {name: sys, mountPath: /host/sys, readOnly: true}
+            - {name: nvme-dumps, mountPath: /shared}
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 48Mi}
       volumes:
         - {name: sys, hostPath: {path: /sys}}
         - {name: proc, hostPath: {path: /proc}}

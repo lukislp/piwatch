@@ -19,6 +19,10 @@ runs it unprivileged as uid 10001 and adds a minimal privileged sidecar
 `nvme smart-log` / `nvme id-ctrl` as JSON into a shared emptyDir, which this
 process reads via PIWATCH_NVME_SMART_FILE / PIWATCH_NVME_IDCTRL_FILE. Without
 those variables (local dev, tests) it falls back to calling nvme-cli directly.
+An NVMe SSD in a USB enclosure (no /dev/nvme0, shows up as /dev/sdX) is read by a second
+privileged sidecar ("usb-nvme-smart") with smartctl; read_nvme_health() falls back to its
+JSON (PIWATCH_SMARTCTL_NVME_FILE) and publishes the very same nvme_* fields -- see
+nvme_source.py / smartctl_nvme.py.
 Everything else here (temperature, model, capacity, under-voltage, SD card
 info) works from unprivileged sysfs reads alone and degrades to None/{} when
 unavailable
@@ -39,6 +43,9 @@ import time
 
 from fastapi import FastAPI
 
+from .nvme_source import NVME_DATA_UNIT_BYTES, first_available, smart_fields
+from .smartctl_nvme import SmartctlNvmeSource
+
 # Paths can be remapped when /proc & /sys of the HOST are mounted elsewhere.
 SYS = os.environ.get("PIWATCH_SYS", "/sys")
 PROC = os.environ.get("PIWATCH_PROC", "/proc")
@@ -49,28 +56,9 @@ NVME_DEVICE = os.environ.get("PIWATCH_NVME_DEVICE", "/dev/nvme0")
 # agent reads these instead of running nvme-cli itself, which is what lets it run unprivileged.
 NVME_SMART_FILE = os.environ.get("PIWATCH_NVME_SMART_FILE")
 NVME_IDCTRL_FILE = os.environ.get("PIWATCH_NVME_IDCTRL_FILE")
-
-NVME_SMART_FIELDS = (
-    "percent_used",
-    "avail_spare",
-    "spare_thresh",
-    "power_on_hours",
-    "unsafe_shutdowns",
-    "media_errors",
-    "critical_warning",
-    "power_cycles",
-    "data_units_read",
-    "data_units_written",
-    "host_read_commands",
-    "host_write_commands",
-    "controller_busy_time",
-    "warning_temp_time",
-    "critical_comp_time",
-    "num_err_log_entries",
-)
-
-# NVMe "data units" are 512000-byte units per the NVMe spec (not 512-byte sectors).
-NVME_DATA_UNIT_BYTES = 512_000
+# JSON written by the privileged "usb-nvme-smart" sidecar for an NVMe SSD behind a USB bridge
+# (smartctl output, see smartctl_nvme.py). Only consulted when there is no native NVMe device.
+SMARTCTL_NVME_FILE = os.environ.get("PIWATCH_SMARTCTL_NVME_FILE")
 
 app = FastAPI(title="piwatch node-agent")
 
@@ -415,11 +403,11 @@ def _nvme_json(subcommand: str, dump_file: str | None) -> dict:
 
 def read_nvme_smart() -> dict:
     """Full SMART log (wear %, power-on hours, media errors, ...), filtered to
-    NVME_SMART_FIELDS. See _nvme_json() for where the data comes from."""
+    nvme_source.NVME_SMART_FIELDS. See _nvme_json() for where the data comes from."""
     data = _nvme_json("smart-log", NVME_SMART_FILE)
     if not isinstance(data, dict):
         return {}
-    return {f"nvme_{key}": data[key] for key in NVME_SMART_FIELDS if key in data}
+    return smart_fields(data)
 
 
 def read_nvme_ctrl_info() -> dict:
@@ -466,6 +454,26 @@ def _nvme_io_rate(units_read: int | None, units_written: int | None) -> dict:
     }
 
 
+class NativeNvmeSource:
+    """NVMe SSD on the PCIe/M.2 bus (``/dev/nvme0``): hwmon, sysfs and the nvme-cli dumps."""
+
+    def read(self) -> dict:
+        out: dict = {}
+        temp = read_nvme_temp_c()
+        if temp is not None:
+            out["nvme_temp_c"] = temp
+        out.update(read_nvme_info())
+        out.update(read_nvme_smart())
+        out.update(read_nvme_ctrl_info())
+        return out
+
+
+def read_nvme_health() -> dict:
+    """NVMe health of this node's disk from the first source that has any: native NVMe, then
+    an NVMe SSD behind a USB bridge. Both publish the same ``nvme_*`` fields (nvme_source)."""
+    return first_available((NativeNvmeSource(), SmartctlNvmeSource(SMARTCTL_NVME_FILE)))
+
+
 @app.get("/metrics")
 def metrics() -> dict:
     load = read_load()
@@ -484,15 +492,13 @@ def metrics() -> dict:
         "mem_available_kb": mem.get("MemAvailable"),
         "disk_used_pct": disk_used_pct,
         "uptime_s": read_uptime_s(),
-        "nvme_temp_c": read_nvme_temp_c(),
         "undervoltage": read_undervoltage(),
         "root_readonly": read_root_readonly(),
     }
-    payload.update(read_nvme_info())
-    smart = read_nvme_smart()
-    payload.update(smart)
-    payload.update(read_nvme_ctrl_info())
-    payload.update(_nvme_io_rate(smart.get("nvme_data_units_read"), smart.get("nvme_data_units_written")))
+    nvme = read_nvme_health()
+    payload["nvme_temp_c"] = nvme.get("nvme_temp_c")
+    payload.update(nvme)
+    payload.update(_nvme_io_rate(nvme.get("nvme_data_units_read"), nvme.get("nvme_data_units_written")))
     payload.update(read_sd_info())
     payload.update(_sd_io_rate(*(read_sd_bytes() or (None, None))))
     net = read_net_bytes()

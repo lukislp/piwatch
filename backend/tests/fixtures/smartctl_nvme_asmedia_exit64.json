@@ -1,0 +1,33 @@
+{
+  "json_format_version": [1, 0],
+  "smartctl": {
+    "version": [7, 4],
+    "argv": ["smartctl", "--json", "-d", "sntasmedia", "-i", "-A", "/dev/sda"],
+    "exit_status": 64
+  },
+  "device": {"name": "/dev/sda", "info_name": "/dev/sda [SAT]", "type": "sntasmedia", "protocol": "NVMe"},
+  "model_name": "Force MP600",
+  "serial_number": "21198239000127800123",
+  "firmware_version": "EGFM13.2",
+  "user_capacity": {"blocks": 976773168, "bytes": 500107862016},
+  "nvme_smart_health_information_log": {
+    "critical_warning": 0,
+    "temperature": 41,
+    "available_spare": 100,
+    "available_spare_threshold": 5,
+    "percentage_used": 7,
+    "data_units_read": 18348807,
+    "data_units_written": 24136520,
+    "host_reads": 182650119,
+    "host_writes": 311207423,
+    "controller_busy_time": 7421,
+    "power_cycles": 183,
+    "power_on_hours": 4382,
+    "unsafe_shutdowns": 41,
+    "media_errors": 0,
+    "num_err_log_entries": 3,
+    "warning_temp_time": 0,
+    "critical_comp_time": 0
+  },
+  "temperature": {"current": 41}
+}

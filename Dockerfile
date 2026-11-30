@@ -23,7 +23,9 @@ ENV PYTHONUNBUFFERED=1 PIWATCH_STATIC_DIR=/app/static
 # nvme-cli: only used by the node-agent DaemonSet's privileged "nvme-smart" sidecar (see
 # deploy/daemonset-node-agent.yaml), and by node_agent.py itself only when no sidecar dump
 # is configured (local dev) -- harmless/unused in the backend Deployment.
-RUN apt-get update && apt-get install -y --no-install-recommends nvme-cli \
+# smartmontools: only used by the "usb-nvme-smart" sidecar, for NVMe SSDs in a USB enclosure
+# (smartctl -d sntasmedia/sntjmicron/sntrealtek, needs smartmontools >= 7.1) -- same remark.
+RUN apt-get update && apt-get install -y --no-install-recommends nvme-cli smartmontools \
     && rm -rf /var/lib/apt/lists/*
 COPY backend/requirements.txt .
 # Hash-locked (pip-compile --generate-hashes): every wheel is verified against the lock.
@@ -34,9 +36,9 @@ COPY backend/app ./app
 COPY --from=frontend /build/dist ./static
 # Non-root runtime user for the backend AND the node-agent container (numeric so
 # runAsNonRoot can be verified); nothing inside the image needs to be writable - the
-# history db lives on a volume. Only the DaemonSet's nvme-smart sidecar overrides this
-# back to root: privileged capabilities are only effective for UID 0, and the NVMe SMART
-# ioctl needs them (see deploy/daemonset-node-agent.yaml).
+# history db lives on a volume. Only the DaemonSet's nvme-smart and usb-nvme-smart sidecars
+# override this back to root: privileged capabilities are only effective for UID 0, and the
+# NVMe SMART ioctl / SG_IO passthrough need them (see deploy/daemonset-node-agent.yaml).
 RUN useradd --uid 10001 --user-group --no-create-home piwatch
 ENV HOME=/tmp
 USER 10001

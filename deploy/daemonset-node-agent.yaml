@@ -36,6 +36,13 @@ spec:
         # is not an app workload and must keep reporting hardware vitals for that node too.
         - key: studylife/relief
           operator: Exists
+        # ms01-k3s (amd64 VM) is tainted dedicated=ms01:NoSchedule and hosts the RAM-heavy
+        # workloads; the agent reports its vitals too. Pi-only metrics (undervoltage, SD card,
+        # NVMe SMART) are simply absent there.
+        - key: dedicated
+          operator: Equal
+          value: ms01
+          effect: NoSchedule
       containers:
         - name: agent
           image: ghcr.io/lukislp/piwatch:1.42.0 # set by the deploy-bump job (CI) on every release

@@ -3,5 +3,5 @@
 fastapi>=0.165.0
 uvicorn[standard]>=0.54.0
 kubernetes_asyncio>=36.1.0
-httpx>=0.28.1
+httpx>=0.29.0
 pyyaml>=6.0.4

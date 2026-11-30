@@ -1,0 +1,58 @@
+{
+  "json_format_version": [1, 0],
+  "smartctl": {
+    "version": [7, 4],
+    "pre_release": false,
+    "svn_revision": "5530",
+    "platform_info": "aarch64-linux-6.12.25+rpt-rpi-2712",
+    "build_info": "(local build)",
+    "argv": ["smartctl", "--json", "-d", "sntasmedia", "-i", "-A", "/dev/sda"],
+    "exit_status": 0
+  },
+  "local_time": {"time_t": 1764500000, "asctime": "Sun Nov 30 12:13:20 2026"},
+  "device": {"name": "/dev/sda", "info_name": "/dev/sda [SAT]", "type": "sntasmedia", "protocol": "NVMe"},
+  "model_name": "Force MP600",
+  "serial_number": "21198239000127800123",
+  "firmware_version": "EGFM13.2",
+  "nvme_pci_vendor": {"id": 7471, "subsystem_id": 7471},
+  "nvme_ieee_oui_identifier": 6584,
+  "nvme_total_capacity": 500107862016,
+  "nvme_unallocated_capacity": 0,
+  "nvme_controller_id": 1,
+  "nvme_version": {"string": "1.3", "value": 66304},
+  "nvme_number_of_namespaces": 1,
+  "nvme_namespaces": [
+    {
+      "id": 1,
+      "size": {"blocks": 976773168, "bytes": 500107862016},
+      "capacity": {"blocks": 976773168, "bytes": 500107862016},
+      "utilization": {"blocks": 976773168, "bytes": 500107862016},
+      "formatted_lba_size": 512
+    }
+  ],
+  "user_capacity": {"blocks": 976773168, "bytes": 500107862016},
+  "logical_block_size": 512,
+  "smart_support": {"available": true, "enabled": true},
+  "nvme_smart_health_information_log": {
+    "critical_warning": 0,
+    "temperature": 38,
+    "available_spare": 100,
+    "available_spare_threshold": 5,
+    "percentage_used": 7,
+    "data_units_read": 18348807,
+    "data_units_written": 24136520,
+    "host_reads": 182650119,
+    "host_writes": 311207423,
+    "controller_busy_time": 7421,
+    "power_cycles": 183,
+    "power_on_hours": 4382,
+    "unsafe_shutdowns": 41,
+    "media_errors": 0,
+    "num_err_log_entries": 0,
+    "warning_temp_time": 0,
+    "critical_comp_time": 0
+  },
+  "temperature": {"current": 38},
+  "power_cycle_count": 183,
+  "power_on_time": {"hours": 4382}
+}

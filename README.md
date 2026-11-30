@@ -239,8 +239,58 @@ dropped capabilities and no `/dev` at all, and a minimal privileged sidecar
 `nvme smart-log` and `nvme id-ctrl` as JSON into a shared emptyDir once a minute. The
 agent reads those dumps via `PIWATCH_NVME_SMART_FILE` / `PIWATCH_NVME_IDCTRL_FILE`. On a
 node without an NVMe drive the sidecar removes the dumps and the SMART fields simply go
-missing. If you'd rather not run any privileged container, delete the sidecar and the
+missing. If you'd rather not run any privileged container, delete the sidecars and the
 `dev` volume -- temperature, model, capacity and the under-voltage flag keep working.
+
+## NVMe SSDs in a USB enclosure
+
+An NVMe SSD behind a USB-to-NVMe bridge (a common way to boot a Pi from NVMe) does not show
+up as `/dev/nvme0`: the kernel exposes a SCSI disk (`/dev/sda`), and there is no nvme hwmon
+sensor. piwatch reads such a drive anyway and publishes exactly the same `nvme_*` fields as
+a native one (temperature, model, firmware, serial, capacity, percentage used, available
+spare and threshold, critical warning, media errors, power-on hours, unsafe shutdowns,
+data units read/written, ...), so the NVMe tab, the alert rules and the history charts work
+unchanged. If the node has a native NVMe device, that is used and the USB path is ignored.
+
+Supported setups:
+
+| Drive attachment | Reader | Needs |
+| --- | --- | --- |
+| PCIe/M.2 NVMe (`/dev/nvme0`) | nvme-cli + nvme hwmon (`nvme-smart` sidecar) | privileged sidecar |
+| NVMe in a USB enclosure, ASMedia bridge (USB ID `174c:*`) | `smartctl -d sntasmedia` | privileged sidecar |
+| NVMe in a USB enclosure, JMicron bridge (`152d:*`) | `smartctl -d sntjmicron` | privileged sidecar |
+| NVMe in a USB enclosure, Realtek bridge (`0bda:*`) | `smartctl -d sntrealtek` | privileged sidecar |
+| Any other bridge | set `PIWATCH_SMARTCTL_DEVICE_TYPE` (below) | privileged sidecar |
+
+How it works: the `usb-nvme-smart` sidecar in `deploy/daemonset-node-agent.yaml` looks for a
+USB-attached disk in sysfs (`/sys/block/sdX/device`, then the USB device's `idVendor`), maps
+the vendor to a smartctl device type and runs `smartctl --json -d <type> -i -A /dev/sdX`
+once a minute. smartctl's JSON is dropped into the shared emptyDir and parsed by the
+unprivileged agent (`PIWATCH_SMARTCTL_NVME_FILE`); the agent itself still never touches
+`/dev`. smartctl's exit status is a bit mask: only "could not parse / could not open the
+device" (bits 0 and 1) mean no data; other bits (for example "error log has entries")
+still yield valid values. Without a known bridge, or when smartctl fails, nothing is
+published for that node and the sidecar logs the reason once, not every minute.
+
+Required permissions: SG_IO to the disk, i.e. `CAP_SYS_RAWIO` and the device node. Because the
+device cgroup of an unprivileged container does not list a hostPath `/dev/sdX`, the sidecar
+runs `privileged: true` (as root, read-only `/dev` and `/sys`, no listening port, no
+service account token). Both the sidecar and the agent use the same image, which contains
+`smartmontools`. A node without such a disk simply stays idle.
+
+Environment variables (sidecar `usb-nvme-smart`; unset = auto-detect):
+
+| Variable | Meaning |
+| --- | --- |
+| `PIWATCH_SMARTCTL_DEVICE_TYPE` | smartctl `-d` type to use instead of the vendor-ID lookup, e.g. `sntasmedia`. Use it for a bridge that is not in the table above. |
+| `PIWATCH_SMARTCTL_DEVICE` | Device node to query, e.g. `/host/dev/sdb`; default is the first USB-attached `sd*` disk behind a known bridge. |
+| `PIWATCH_DEV`, `PIWATCH_SYS` | Where the host's `/dev` and `/sys` are mounted in the sidecar (`/host/dev`, `/host/sys`). |
+
+Agent: `PIWATCH_SMARTCTL_NVME_FILE` is the path of the sidecar's JSON dump
+(`/shared/smartctl-nvme.json`).
+
+Verify by hand on a node: `sudo smartctl -d sntasmedia -i -A /dev/sda`. If that prints the
+"SMART/Health Information" block, the sidecar will too.
 
 ## SD cards have no SMART equivalent
 

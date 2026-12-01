@@ -19,8 +19,10 @@ spec:
       serviceAccountName: piwatch
       affinity:
         nodeAffinity:
+          # Weight 50, below the anti-affinity's 100: one replica on ms01-k3s, the other stays
+          # on a Pi, so piwatch survives an MS-01 outage.
           preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
+            - weight: 50
               preference:
                 matchExpressions:
                   - {key: homelab/host, operator: In, values: [ms01]}

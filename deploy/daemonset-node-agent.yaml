@@ -38,7 +38,7 @@ spec:
           operator: Exists
       containers:
         - name: agent
-          image: ghcr.io/lukislp/piwatch:1.42.1 # set by the deploy-bump job (CI) on every release
+          image: ghcr.io/lukislp/piwatch:1.43.0 # set by the deploy-bump job (CI) on every release
           command: ["uvicorn", "app.node_agent:app", "--host", "0.0.0.0", "--port", "9101"]
           # Unprivileged since 2026-09-29: everything this container reads is read-only sysfs/
           # procfs plus the two JSON dumps the nvme-smart sidecar below leaves in /shared. It
@@ -101,7 +101,7 @@ spec:
         # an NVMe drive the dumps are removed, so stale data cannot
         # outlive a pulled drive either, and the agent simply reports no SMART fields.
         - name: nvme-smart
-          image: ghcr.io/lukislp/piwatch:1.42.1 # set by the deploy-bump job (CI) on every release
+          image: ghcr.io/lukislp/piwatch:1.43.0 # set by the deploy-bump job (CI) on every release
           command:
             - sh
             - -c
@@ -145,7 +145,7 @@ spec:
         # listening port, no service account token, a read-only /dev and /sys and a read-only
         # root filesystem; smartctl only reads (identify + SMART log).
         - name: usb-nvme-smart
-          image: ghcr.io/lukislp/piwatch:1.42.1 # set by the deploy-bump job (CI) on every release
+          image: ghcr.io/lukislp/piwatch:1.43.0 # set by the deploy-bump job (CI) on every release
           command: ["python", "-m", "app.smartctl_nvme", "--out", "/shared/smartctl-nvme.json", "--interval", "60"]
           env:
             - {name: PIWATCH_SYS, value: /host/sys}

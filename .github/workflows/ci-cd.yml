@@ -385,7 +385,7 @@ jobs:
     concurrency:
       group: piwatch-release-chain
       cancel-in-progress: false
-    uses: lukislp/lktec-bot/.github/workflows/deploy-bump.yml@9dde007c809a2cee2b696e92344f6c4ed8dd91c7 # v0.13.2
+    uses: lukislp/lktec-bot/.github/workflows/deploy-bump.yml@1a1eaa0ceb58e998e25eb1b9002831f00305aa74 # v0.14.0
     with:
       version: ${{ needs.release.outputs.version }}
       images: 'ghcr\.io/lukislp/(piwatch)'

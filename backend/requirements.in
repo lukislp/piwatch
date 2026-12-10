@@ -2,6 +2,6 @@
 # file with hashes (see the header there) - edit here, then regenerate, never edit the lock.
 fastapi>=0.165.2
 uvicorn[standard]>=0.55.0
-kubernetes_asyncio>=36.1.0
+kubernetes_asyncio>=37.3.0
 httpx>=0.29.0
 pyyaml>=6.0.4

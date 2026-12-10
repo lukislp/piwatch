@@ -417,9 +417,9 @@ idna==3.19 \
     #   anyio
     #   httpx
     #   yarl
-kubernetes-asyncio==36.1.0 \
-    --hash=sha256:6d25915d1abff24fceda551a502208d986f674d72586297aa58bc7d55e7feaf3 \
-    --hash=sha256:6d979d82e5ebe490bea298e7843732a2336173236bae28e200434889443d4443
+kubernetes-asyncio==37.3.0 \
+    --hash=sha256:d6c8f206a36a7d3facdf3739fddc91141c3afcdf369c7afb0ce52a3c4c59148b \
+    --hash=sha256:e6f6b0b88df799e8b9aadbe16720256323c89d3fc6fee8e4e9c567eb9f72d459
     # via -r requirements.in
 multidict==6.9.1 \
     --hash=sha256:006c4478de0a1876f4834e14255776286f09b9846b505fe63f67f9d173a9487c \

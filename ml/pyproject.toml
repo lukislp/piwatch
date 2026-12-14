@@ -10,7 +10,7 @@ dependencies = [
     "matplotlib>=3.8",
     "scikit-learn>=1.10.0",
     "torch>=2.15.0",
-    "mlflow>=3.18.0",
+    "mlflow>=3.18.1",
     "httpx>=0.29.0",
 ]
 
